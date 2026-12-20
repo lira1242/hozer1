@@ -1,0 +1,51 @@
+name: Build Dexter Client
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check project files
+        run: |
+          find . -path ./.git -prune -o -type f -print | sort
+          test -f src/main/java/com/dexter/client/DexterClient.java
+          test -f src/main/resources/fabric.mod.json
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+
+      - name: Build
+        run: gradle build --stacktrace
+
+      - name: Verify jar contains the client
+        run: |
+          set -e
+          JAR=$(ls build/libs/*.jar | grep -v -e sources -e dev | head -1)
+          echo "Jar: $JAR"
+          unzip -l "$JAR"
+          unzip -l "$JAR" | grep -q "com/dexter/client/DexterClient.class"
+          unzip -l "$JAR" | grep -q "fabric.mod.json"
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dexter-Client
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
