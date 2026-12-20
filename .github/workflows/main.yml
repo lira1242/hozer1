@@ -12,8 +12,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check project files
+      - name: Arrange files into project layout
         run: |
+          set -e
+          shopt -s nullglob
+          for f in *.java; do
+            pkg=$(grep -m1 '^package ' "$f" | sed -E 's/^package ([^;]+);.*/\1/' | tr -d '\r')
+            dir="src/main/java/$(echo "$pkg" | tr . /)"
+            mkdir -p "$dir"
+            mv "$f" "$dir/"
+            echo "Moved $f -> $dir/"
+          done
+          if [ -f fabric.mod.json ]; then
+            mkdir -p src/main/resources
+            mv fabric.mod.json src/main/resources/
+          fi
           find . -path ./.git -prune -o -type f -print | sort
           test -f src/main/java/com/dexter/client/DexterClient.java
           test -f src/main/resources/fabric.mod.json
